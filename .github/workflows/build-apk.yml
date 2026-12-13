@@ -34,6 +34,19 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Set app icon
+        run: |
+          if [ -f icon.png ] && [ -f icon-fg.png ]; then
+            for d in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+              IFS=: read name s f <<< "$d"
+              dir=android/app/src/main/res/mipmap-$name
+              convert icon.png -resize ${s}x${s} $dir/ic_launcher.png
+              convert icon.png -resize ${s}x${s} $dir/ic_launcher_round.png
+              convert icon-fg.png -resize ${f}x${f} $dir/ic_launcher_foreground.png
+            done
+            sed -i 's/#FFFFFF/#1b419f/I' android/app/src/main/res/values/ic_launcher_background.xml
+          fi
+
       - name: Build APK
         run: |
           chmod +x android/gradlew
@@ -45,4 +58,3 @@ jobs:
         with:
           name: our-overtime-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-

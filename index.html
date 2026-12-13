@@ -234,7 +234,19 @@ function loadSel(k){
   add.type=e?e.type:'regular';add.hours=e&&e.hours?String(e.hours):'';
   cal.y=+p[0];cal.m=+p[1]-1;
 }
-function basic(){var g=st.settings.gross||0;return g>2450?(g-2450)/1.5:0}
+/* মজুরি কাঠামো: নতুন = ২০২৬ খসড়া গেজেট (বাড়িভাড়া মূলের ৫০%, চিকিৎসা ১০০০ + যাতায়াত ৭৩০ + খাদ্য ১৫০০ = ৩২৩০), পুরোনো = ২০২৩ গেজেট (৭৫০+৪৫০+১২৫০ = ২৪৫০) */
+function isOld(){return st.settings.wage==='old'}
+function allow(){return isOld()?2450:3230}
+function basic(){var g=st.settings.gross||0;return g>allow()?(g-allow())/1.5:0}
+function wageToggle(){
+  return '<div class="sub" style="margin-top:0">কোন মজুরি কাঠামো ধরবেন?</div><div class="days" style="grid-template-columns:1fr 1fr">'
+   +'<button type="button" class="'+(isOld()?'':'on')+'" data-act="wage" data-w="new">নতুন ২০২৬<small>খসড়া গেজেট</small></button>'
+   +'<button type="button" class="'+(isOld()?'on':'')+'" data-act="wage" data-w="old">পুরোনো ২০২৩<small>বর্তমান পে-স্লিপ</small></button></div>';
+}
+function wageNote(){
+  var a=allow();
+  return 'মোট বেতন থেকে মূল বেতন ধরা হয়েছে: (মোট বেতন − '+bn(a.toLocaleString('en-IN'))+') ÷ ১.৫। এখানে '+bn(a.toLocaleString('en-IN'))+' হলো '+(isOld()?'চিকিৎসা ৭৫০, যাতায়াত ৪৫০ ও খাদ্য ১,২৫০ ভাতা':'চিকিৎসা ১,০০০, যাতায়াত ৭৩০ ও খাদ্য ১,৫০০ ভাতা')+', আর বাড়িভাড়া মূল বেতনের ৫০%। ওভারটাইম রেট = মূল বেতন ÷ ২০৮ × ২। অনুপস্থিতির কর্তন = মূল বেতন ÷ ৩০ × অনুপস্থিত দিন। '+(isOld()?'':'নতুন কাঠামো এখনো খসড়া গেজেট, চূড়ান্ত হলে বদলাতে পারে। ')+'এটি আনুমানিক হিসাব, পে-স্লিপের সঙ্গে মিলিয়ে নিন।';
+}
 function rate(){return basic()/208*2}
 function monthKeys(y,m){var pre=y+'-'+pad(m+1)+'-';return Object.keys(st.entries).filter(function(k){return k.indexOf(pre)===0}).sort()}
 function stats(y,m){
@@ -362,7 +374,7 @@ function viewReport(){
 /* ---------- বেতন হিসাব ---------- */
 function cv(k){return String(cs[k]).replace(/["<>&]/g,'')}
 function viewCalc(){
-  return '<h2>বেতন হিসাব</h2>'
+  return '<h2>বেতন হিসাব</h2>'+wageToggle()
   +'<div class="cres"><div class="lbl">ওভারটাইম সহ মোট পাবেন</div><div class="big" id="c_total" aria-live="polite">৳ ০</div><span class="cpill" id="c_pill">বেতন লিখুন</span></div>'
   +'<div class="card"><h2>এই মাসের তথ্য</h2>'
   +'<div class="field"><label for="c_salary">মোট মাসিক বেতন (টাকা)</label><input class="inp" id="c_salary" inputmode="decimal" autocomplete="off" placeholder="যেমন ১২৫০০" value="'+cv('salary')+'"></div>'
@@ -377,13 +389,13 @@ function viewCalc(){
   +'<div class="kv minus"><span>অনুপস্থিতির কর্তন</span><b id="c_r_abs"></b></div>'
   +'<div class="kv"><span>প্রতি ঘণ্টা ওভারটাইম রেট</span><b id="c_r_rate"></b></div>'
   +'<div class="why" id="c_why"></div></div>'
-  +'<p class="small">মোট বেতন থেকে মূল বেতন ধরা হয়েছে: (মোট বেতন − ২,৪৫০) ÷ ১.৫। এখানে ২,৪৫০ হলো চিকিৎসা ৭৫০, যাতায়াত ৪৫০ ও খাদ্য ১,২৫০ ভাতা। ওভারটাইম রেট = মূল বেতন ÷ ২০৮ × ২। অনুপস্থিতির কর্তন = মূল বেতন ÷ ৩০ × অনুপস্থিত দিন। এটি আনুমানিক হিসাব, পে-স্লিপের সঙ্গে মিলিয়ে নিন।</p>';
+  +'<p class="small">'+wageNote()+'</p>';
 }
 function setT(id,t){var e=document.getElementById(id);if(e)e.textContent=t}
 function calcUpdate(){
   if(!document.getElementById('c_total'))return;
   var salary=parse(cs.salary),hours=parse(cs.ot),leave=parse(cs.leave),absent=parse(cs.absent);
-  var basicPay=Math.max(0,(salary-2450)/1.5),r=basicPay/208*2,otPay=r*hours,absDed=basicPay/30*absent;
+  var basicPay=Math.max(0,(salary-allow())/1.5),r=basicPay/208*2,otPay=r*hours,absDed=basicPay/30*absent;
   var bonus,why,cls,pill;
   if(absent>0){bonus=0;cls='no';pill='বোনাস নেই';why='<b>হাজিরা বোনাস নেই:</b> বিনা ছুটিতে অনুপস্থিত ছিলেন।'}
   else if(leave>=2){bonus=0;cls='no';pill='বোনাস নেই';why='<b>হাজিরা বোনাস নেই:</b> ২ দিন বা তার বেশি ছুটি পাস করেছেন।'}
@@ -422,7 +434,7 @@ function founderCard(){
 function viewOthers(){
   var s=st.settings;
   var h=founderCard();
-  h+='<h2>বেতনের তথ্য</h2><div class="card">'
+  h+='<h2>বেতনের তথ্য</h2><div class="card">'+wageToggle()
    +'<div class="field"><label for="gross">মোট মজুরি (টাকা)</label><input class="inp" id="gross" inputmode="decimal" autocomplete="off" placeholder="যেমন ১২৫০০" value="'+(s.gross?bn(s.gross):'')+'"><small>পে-স্লিপের মোট টাকা।</small></div>'
    +'<div class="field"><label for="bonus">হাজিরা বোনাস (টাকা)</label><input class="inp" id="bonus" inputmode="decimal" autocomplete="off" placeholder="না থাকলে ফাঁকা রাখুন" value="'+(s.bonus?bn(s.bonus):'')+'"><small>মাসে একদিনও অনুপস্থিত না থাকলে যোগ হবে।</small></div>'
    +'<div class="note" id="rateInfo" style="margin:0"></div></div>';
@@ -536,6 +548,7 @@ document.addEventListener('click',function(e){
   else if(a==='aSaveMsg'){aSave({message:aval('a_msg')},'লেখা সংরক্ষণ হয়েছে');return}
   else if(a==='aNotice'){var nt=aval('a_ntext'),nl=aval('a_nlink');if(!nt){toast('নোটিশের লেখা দিন');return}aSave({notice:{id:Date.now(),text:nt,link:nl}},'নোটিশ দেওয়া হয়েছে');return}
   else if(a==='aNoticeClear'){aSave({notice:null},'নোটিশ সরানো হয়েছে');return}
+  else if(a==='wage'){st.settings.wage=t.dataset.w;save()}
   else if(a==='askReset'){confirmReset=true}
   else if(a==='noReset'){confirmReset=false}
   else if(a==='doReset'){st={settings:{basic:0,bonus:0,rate:0},entries:{},sample:false,last:2};confirmReset=false;save();loadSel(todayK);toast('সব মুছে গেছে')}

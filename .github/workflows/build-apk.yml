@@ -36,16 +36,24 @@ jobs:
 
       - name: Set app icon
         run: |
-          if [ -f icon.png ] && [ -f icon-fg.png ]; then
-            for d in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
-              IFS=: read name s f <<< "$d"
-              dir=android/app/src/main/res/mipmap-$name
-              convert icon.png -resize ${s}x${s} $dir/ic_launcher.png
-              convert icon.png -resize ${s}x${s} $dir/ic_launcher_round.png
-              convert icon-fg.png -resize ${f}x${f} $dir/ic_launcher_foreground.png
-            done
-            sed -i 's/#FFFFFF/#1b419f/I' android/app/src/main/res/values/ic_launcher_background.xml
-          fi
+          pip install pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import os, re
+          sizes = {"mdpi": (48, 108), "hdpi": (72, 162), "xhdpi": (96, 216), "xxhdpi": (144, 324), "xxxhdpi": (192, 432)}
+          icon = Image.open("icon.png").convert("RGBA")
+          fg = Image.open("icon-fg.png").convert("RGBA")
+          for name, (s, f) in sizes.items():
+              d = "android/app/src/main/res/mipmap-" + name
+              icon.resize((s, s), Image.LANCZOS).save(d + "/ic_launcher.png")
+              icon.resize((s, s), Image.LANCZOS).save(d + "/ic_launcher_round.png")
+              fg.resize((f, f), Image.LANCZOS).save(d + "/ic_launcher_foreground.png")
+          p = "android/app/src/main/res/values/ic_launcher_background.xml"
+          t = open(p, encoding="utf8").read()
+          t = re.sub(r"#[0-9A-Fa-f]{6}", "#0041ec", t)
+          open(p, "w", encoding="utf8").write(t)
+          print("icon done")
+          PY
 
       - name: Build APK
         run: |
